@@ -16,7 +16,16 @@ These checks were completed for the initial NextStep website and the Canvas impo
 - The generated hosting configuration disables owner-reference loading entirely. A test invokes the built module and verifies that no fetch occurs. The optional Worker version retains its existing response, credential, and timeout behavior.
 - All 181 automated tests passed. Five Pages tests cover the separate hosting modes, exclusion of private/server fixtures, stale artifact cleanup, subpath HTTP requests including PDF.js and its worker, root-relative URL failures, and protection of source paths.
 - The Pages validator checks every output byte and 42 relative asset references beneath `/Next-Step-Project-Victor-Terrazas/`. Building Pages after a Worker build excludes the generated server artifacts. The optional Worker build and validator also pass with 26 client assets.
-- These are local build and HTTP checks. Publication requires repository write access, the GitHub Actions source selected in Pages settings, and a successful deployment workflow. No live Pages deployment is asserted by these checks.
+- These preparation checks were local build and HTTP checks. The subsequent live deployment and browser checks are recorded below.
+
+## GitHub Pages publication, December 3, 2026
+
+- Published the complete application from commit `9dadf6e5b48c3c4c318bc759cd7d3169e368daeb` on `main`. [GitHub Actions run 47066431336](https://github.com/vaterraz15/Next-Step-Project-Victor-Terrazas/actions/runs/47066431336) completed both its build and deployment jobs successfully, including the test suite and static artifact validation.
+- Confirmed **Source: GitHub Actions** in repository Pages settings and the live address: [NextStep on GitHub Pages](https://vaterraz15.github.io/Next-Step-Project-Victor-Terrazas/). Updated the repository's About website field to use that address.
+- Opened the deployed site in the browser. The sample workspace and calendar rendered directly at the GitHub Pages address without a ChatGPT sign-in prompt.
+- Generated and applied the sample plan: 8 hours 15 minutes across 10 study blocks. The calendar displayed the applied blocks and separate breaks, and the application confirmed that the study blocks were added.
+- Verified navigation to History and Imports, including the visible backup download and restore controls. No application-origin errors were observed in the inspected console logs; the captured errors came from the browser extension.
+- These live checks used the sample workspace. No private owner records were published, and the existing workspace on another host still requires a JSON backup and restore to move its browser-local data.
 
 ## Automated checks
 

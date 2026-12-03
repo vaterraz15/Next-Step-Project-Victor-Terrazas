@@ -2,7 +2,7 @@
 
 **[Open NextStep on GitHub Pages](https://vaterraz15.github.io/Next-Step-Project-Victor-Terrazas/)**
 
-The address becomes available after the first successful Pages deployment. The app and publishing workflow are included here; enable Pages as described below and check the deployment result in the repository's Actions tab.
+NextStep is live on GitHub Pages at the link above. This repository is already configured to build and publish the app with GitHub Actions.
 
 NextStep takes the hours a course is likely to need and fits them into the time you actually have, around work shifts, appointments, family and the days you keep free. It started as Victor Terrazas's Weekly Planning Toolkit for Working Students.
 
@@ -89,12 +89,12 @@ The Pages build recreates `_site/` with the client files and standalone configur
 
 ## Publish to GitHub Pages
 
-The publishing pipeline is included in source. Enable it for this repository:
+Pages is already enabled for this repository with **Source: GitHub Actions**. Pushes to `main` run the publishing workflow. To set up the same pipeline for a fork or a new deployment:
 
 1. Push the application source and Pages workflow to `main`.
 2. Open the repository's **Settings > Pages**. Under **Build and deployment**, set **Source: GitHub Actions**.
 3. Open **Actions** and check the Pages workflow. A push to `main` triggers it; it can also be run manually after the workflow is available there.
-4. Wait for the Pages deployment to succeed, then open the link at the top of this README.
+4. Wait for the Pages deployment to succeed, then open the deployment URL reported by Actions. For this repository, it is the link at the top of this README.
 
 Later successful workflow runs publish updates to the same Pages address. A source commit alone is not proof that deployment succeeded. No ChatGPT account, private owner reference or provider credentials are needed for this static version.
 
