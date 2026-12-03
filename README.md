@@ -119,7 +119,6 @@ npm run validate:worker
 
 These generate and validate `dist/server/index.js`. Before enabling private reference records on an external Worker host, replace the Sites-specific identity-header checks with verified authentication. Do not copy private records into the static Pages build.
 
-The full design, behavior rules and roadmap are in [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md).
 
 ## Privacy
 
