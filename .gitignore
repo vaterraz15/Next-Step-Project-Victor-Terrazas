@@ -1,0 +1,40 @@
+# Dependencies and caches
+node_modules/
+.npm/
+.cache/
+
+# Generated build output (rebuilt by npm run build)
+dist/server/
+dist/.openai/
+
+# Private owner reference data — never commit
+.preview-reference*.json
+
+# Environment values, credentials, tokens
+.env
+.env.*
+*.pem
+*.key
+.dev.vars
+.wrangler/
+
+# Personal/student data: backups, exports, grade tables, routine profiles
+*.ics
+*backup*.json
+nextstep-*.json
+grades*.txt
+grades*.json
+*-routines*.json
+*-planning-setup*.json
+uploads/
+private/
+
+# Deployment archives
+*.zip
+*.tar.gz
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
