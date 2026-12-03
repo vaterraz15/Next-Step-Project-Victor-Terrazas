@@ -1,0 +1,19 @@
+{
+  "name": "nextstep-study-planner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A portable study planner for working students",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build-worker.mjs",
+    "validate:worker": "node scripts/validate-worker.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
+    "validate:pages": "node scripts/validate-pages.mjs"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1"
+  }
+}

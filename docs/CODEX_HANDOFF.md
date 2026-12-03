@@ -1,5 +1,13 @@
 # NextStep: GitHub and Codex handoff
 
+## Repository and GitHub Pages deployment
+
+The application source is maintained in [Next-Step-Project-Victor-Terrazas](https://github.com/vaterraz15/Next-Step-Project-Victor-Terrazas). The intended primary address is [Open NextStep on GitHub Pages](https://vaterraz15.github.io/Next-Step-Project-Victor-Terrazas/). It becomes available after the source and workflow are pushed, Pages is enabled, and the first deployment succeeds. Do not report it as live based only on the source configuration.
+
+The Pages version serves a standalone static client. New visitors receive sample data, and returning visitors use their saved browser workspace. It does not request ChatGPT sign-in, load the owner's private reference, or provide a backend. File imports and local edits remain in the visitor's browser. The earlier Sites Worker implementation remains available separately; it is not the Pages runtime.
+
+The publishing pipeline is configured in `.github/workflows/deploy-pages.yml`. In the repository, select **Settings > Pages > Build and deployment > Source: GitHub Actions**. After the workflow is on `main`, pushes to `main` and manual workflow runs can publish Pages. The workflow installs dependencies, runs tests, builds and validates `_site/`, then uses the official Pages actions to deploy it. A successful deployment, not merely a pushed commit, establishes publication.
+
 ## Product direction
 
 NextStep turns a course's estimated workload into a realistic study schedule around work, appointments, and protected time off. It grew from Victor Terrazas's Weekly Planning Toolkit for Working Students.
@@ -16,7 +24,7 @@ Keep the experience practical. Missing estimates or deadlines should be easy to 
 
 ## Current architecture
 
-The client uses modular JavaScript, HTML, and CSS and stores editable workspace state in the browser. A Worker serves embedded client assets and an optional owner-only reference snapshot. Local file import/export includes Canvas assignment-feed files and student-provided Grades snapshots. The source contains no private reference data, Google/Apple account tokens, or Canvas feed credentials. Live provider sync, shared cloud workspaces, and synchronization of subsequent local edits across devices are later work.
+The client uses modular JavaScript, HTML, and CSS and stores editable workspace state in the browser. The Pages build copies that client into a clean `_site/` with standalone hosting configuration and no reference endpoint. An optional separate Worker build can serve embedded client assets and an owner-only reference snapshot on a host with verified authentication. Local file import/export includes Canvas assignment-feed files and student-provided Grades snapshots. The source contains no private reference data, Google/Apple account tokens, or Canvas feed credentials. Live provider sync, shared cloud workspaces, and synchronization of subsequent local edits across devices are later work.
 
 | Location | Responsibility |
 | --- | --- |
@@ -33,16 +41,20 @@ The client uses modular JavaScript, HTML, and CSS and stores editable workspace 
 | `dist/lib/imports.mjs` | Coursework/calendar parsing and calendar export |
 | `dist/lib/grade-imports.mjs` | Grades snapshot parsing and evidence-preserving status merges |
 | `dist/lib/file-readers.mjs` | Browser file extraction |
+| `dist/lib/hosting.mjs` | Hosting-mode configuration, including disabled owner-reference loading in Pages builds |
 | `dist/vendor/` | Browser dependencies and their required assets |
-| `worker/index.js` | Worker source, exact static asset routing, and owner-protected reference API |
-| `scripts/build-worker.mjs` | Embed client files and generate the Worker entry/hosting metadata |
+| `scripts/build-pages.mjs` | Recreate `_site/` with standalone client files for Pages |
+| `scripts/validate-pages.mjs` | Validate the generated Pages artifact |
+| `.github/workflows/deploy-pages.yml` | Test, build, validate, and deploy Pages from `main` |
+| `worker/index.js` | Optional Worker source, exact static asset routing, and owner-protected reference API |
+| `scripts/build-worker.mjs` | Embed client files and generate the Worker entry, with optional local Sites metadata |
 | `scripts/validate-worker.mjs` | Verify generated asset bytes, routes, and reference authorization |
 | `scripts/serve.mjs` | Local development, including an optional ignored reference file |
 | `tests/` | Import and scheduling tests |
 | `docs/INTEGRATIONS.md` | Provider integration design and official references |
-| `.openai/hosting.json` | This deployment's preserved Sites identity with Worker hosting, without `static` |
+| `.openai/hosting.json` (optional local file) | Sites deployment identity, excluded from this public repository; not required for the portable Worker build |
 
-The final source package and test output are the authority for exactly which files and behaviors shipped. Do not treat the roadmap below as completed work.
+The checked-in implementation and actual test output are the authority for exactly which files and behaviors are available. Do not treat the roadmap below as completed work.
 
 ### Recurring commitments and weekly targets to preserve
 
@@ -68,17 +80,21 @@ A prepared grade-status JSON wrapper can also include an optional `planning` pro
 
 Real combined grade/setup files and personal routine profiles belong to the student and remain outside the repository and portable source archive. Use synthetic fixtures. These imports are local state changes, not account connections or calendar synchronization.
 
-### Owner reference and revision reconciliation
+### Optional Worker reference and revision reconciliation
+
+This section applies to a separately deployed Worker. GitHub Pages disables reference loading in its generated hosting configuration, includes no reference payload, and has no `/api/reference-workspace` backend. Do not introduce a static JSON replacement containing private records or require ChatGPT sign-in for the Pages app.
 
 `GET /api/reference-workspace` serves an optional version1 wrapper with `revision`, `historyStart`, `historyEnd`, and `data` containing a grade import plus optional planning. Production data comes only from hosted runtime secrets. `NEXTSTEP_REFERENCE_PARTS` counts numbered `NEXTSTEP_REFERENCE_B64_0` bindings containing gzip/base64 parts of at most 3,000 characters each. Decoded JSON is capped at 2MiB. `NEXTSTEP_OWNER_EMAIL` is also a runtime secret. Keep all values out of source, manifests, client bundles, logs, and portable archives.
 
-The endpoint requires Sites-authenticated user ID and email headers and an owner email match. No configured reference returns204; missing identity returns401; another owner returns403; malformed or unavailable configured data returns503; an authorized valid reference returns200 with no-store caching and `Vary: Cookie`. Preserve these server-side checks. Sites dispatch owns sign-in and callback routes. Do not add a browser identity override or production preview bypass.
+The endpoint requires Sites-authenticated user ID and email headers and an owner email match. No configured reference returns 204; missing identity returns 401; another owner returns 403; malformed or unavailable configured data returns 503; an authorized valid reference returns 200 with no-store caching and `Vary: Cookie`. Preserve these server-side checks. The app shell is public, but these responses do not reveal the owner's records to public visitors. Sites dispatch owns sign-in and callback routes. Do not add a browser identity override or production preview bypass.
 
-At startup, the client fetches the reference using same-origin credentials. `applyReferenceWorkspace` validates grade and planning data and applies each revision once. A new revision can correct stale local completion flags from confirmed evidence, preserving recorded done sessions and removing planned assignment blocks that completion makes unnecessary. The same revision must remain a no-op, preserving manual changes made afterward.
+The current authentication boundary depends on Sites injecting trusted `oai-authenticated-user-id` and `oai-authenticated-user-email` headers. These header names alone are not authentication on an external host. Before configuring private reference secrets elsewhere, replace the check with verified sessions or a trusted access gateway that validates identity and strips caller-supplied identity headers. Until that is implemented, leave the private reference unconfigured and use sample data and local file imports. Moving source files or setting the same environment keys does not transfer Sites authentication.
+
+When hosting configuration enables the endpoint, the client fetches the reference at startup using same-origin credentials. `applyReferenceWorkspace` validates grade and planning data and applies each revision once. A new revision can correct stale local completion flags from confirmed evidence, preserving recorded done sessions and removing planned assignment blocks that completion makes unnecessary. The same revision must remain a no-op, preserving manual changes made afterward.
 
 Included planning initializes a demo, empty workspace, or a workspace without routines. Existing explicit targets, including zero, are retained. Missing course study bounds can be inferred from available record dates, without overwriting saved bounds or asserting an official term. A reference fetch does not continuously synchronize browser edits or read Canvas.
 
-The local development server alone can read ignored `.preview-reference.json` for authorized QA. The build never reads that file. The production Worker has no file-based reference path. Do not commit or package the preview file, and do not replace authentication with a public static seed file.
+The local development server alone can read ignored `.preview-reference.json` for authorized QA. The build never reads that file. The production Worker has no file-based reference path. Do not commit or package the preview file, expose a development server containing it to untrusted users, or replace authentication with a public static seed file.
 
 ### History and break evidence
 
@@ -124,15 +140,19 @@ If retrospective timing is added or reported, include only records with actual s
 
 Keep real grade tables and prepared student status files outside the repository. Use synthetic or anonymized data for tests and examples. See [Canvas Grades snapshots](INTEGRATIONS.md#canvas-grades-snapshots) for the merge and evidence rules.
 
-## Move the initial app into GitHub
+## Work from this GitHub repository
 
-Use the provided source archive or the site's source checkout. Keep the JavaScript modules, Worker source, build/validation scripts, styles, vendored assets, package metadata/lockfile, tests, and these documents. Keep third-party license notices alongside vendored packages.
+The source update contains the JavaScript modules, Pages workflow, optional Worker source, build/validation scripts, styles, vendored assets, package metadata/lockfile, tests, and documentation. Keep third-party license notices alongside vendored packages. Source lives in `dist/` for the browser and `worker/` for the Worker; the `dist/` name does not mean those client files can be discarded and regenerated by a framework build.
 
-Create the repository when Victor is ready for that step. Do not commit local browser backups, imported syllabi, calendar exports, private grade tables, personal routine profiles, combined grade/setup files, `.preview-reference*.json`, environment values, credentials, tokens, dependency caches, or deployment archives. The generated `dist/server/` and `dist/.openai/` are ignored and rebuilt. A new deployment should use its own site identity; do not accidentally reuse the existing `.openai/hosting.json` project ID for an unrelated site. Updates to this existing Site preserve its ID and owner-private audience.
+Do not commit local browser backups, imported syllabi, calendar exports, private grade tables, personal routine profiles, combined grade/setup files, `.preview-reference*.json`, environment values, credentials, tokens, dependency caches, or deployment archives. Generated `_site/`, `dist/server/`, and `dist/.openai/` are ignored and rebuilt. Sites deployment identity stays outside this public repository and is not needed for Pages. A new Sites deployment must have its own identity; any authorized update to the earlier Site preserves its separate owner-reference authorization.
 
-Run `npm run dev` or `npm run serve` for local development. Run the tests, then walk through import, reference reconciliation, planning, history, breaks, editing, export, and restore. Preserve the lockfile and tested dependency versions before adding frameworks or providers.
+Use Node.js 24 and install locked dependencies with `npm ci`. Run `npm run dev` or `npm run serve` for local development at `http://localhost:3000`. The server accepts `--host`, `--port`, and `--strictPort`, including `npm run dev -- --host 127.0.0.1 --port 4173 --strictPort`. Run `npm test`, `npm run build:pages`, and `npm run validate:pages`. Walk through import, planning, history, breaks, editing, export, and restore as appropriate to a change. Preserve the lockfile and tested dependency versions before adding frameworks or providers.
 
-For production, run `npm run build`, then `npm run validate:worker` after the final client edits. The build embeds the current client assets into `dist/server/index.js` and emits `dist/.openai/hosting.json`. It preserves client source and skips generated/server and hidden directories. The validator checks every included client file against the Worker response bytes and exercises routing and owner authorization using synthetic fixtures. Rebuild after any asset change. Use the generated Worker artifact for the maintained Site; a plain static deployment lacks the protected endpoint.
+The Pages build cleans and recreates `_site/`, including vendored browser assets and standalone configuration, while excluding the Worker, Sites metadata, and private runtime data. Keep URLs compatible with the project's `/Next-Step-Project-Victor-Terrazas/` base path. The Pages validator checks the output before `.github/workflows/deploy-pages.yml` uploads it. Enable **Settings > Pages > Source: GitHub Actions** and inspect the deployment job for its result. No external credentials or owner secrets are required; the workflow uses GitHub's normal Pages deployment permissions.
+
+For an optional Worker artifact, run `npm run build` and `npm run validate:worker` after final client edits. The build embeds current client assets into `dist/server/index.js` without requiring a Sites project ID. If an authorized local `.openai/hosting.json` is present, it also emits `dist/.openai/hosting.json`; that configuration is not part of the public checkout. The Worker validator checks served client bytes and uses synthetic fixtures for reference authorization. Keep that deployment separate from Pages, and replace Sites-specific authentication before enabling private references on an unrestricted external Worker host.
+
+Export a JSON workspace backup before changing hosts because browser storage is tied to the origin. Restore the backup in the Pages app to transfer local data. A source deployment does not migrate browser edits, runtime secrets, private reference records, or provider credentials. Do not publish a personal backup to make that transfer easier.
 
 There is no separate source-ZIP script in this checkout. Source packaging must explicitly exclude private uploads, environment values, preview references, and runtime state. Do not rely on an older static-only archive or copy an authenticated reference into a portable bundle.
 
@@ -150,7 +170,7 @@ Keep the existing visual design while making measured changes. A framework migra
 
 ### 2. Add account-backed persistence
 
-Build on Sites identity when adding a database for user-owned courses, assignments, calendar sources, events, routine definitions, study blocks, and preferences. The current owner-reference endpoint is read-only snapshot delivery, not general persistent workspace storage. Preserve course targets, study bounds, general-study block kind, and evidence provenance. Version the workspace schema. Provide an explicit import of the existing local JSON backup rather than silently discarding browser data.
+GitHub Pages is a static host, so account-backed persistence requires a separately deployed backend with verified authentication and user ownership. On the optional Sites deployment, retain the supported Sites identity boundary. The existing owner-reference endpoint is read-only snapshot delivery, not general persistent workspace storage. Preserve course targets, study bounds, general-study block kind, and evidence provenance. Version the workspace schema. Provide an explicit import of the existing local JSON backup rather than silently discarding browser data.
 
 Make changes transactional where planning modifies several blocks. Preserve completed and pinned blocks. Distinguish an assignment's estimated workload from the time actually recorded against it.
 
@@ -192,11 +212,13 @@ Separate a successful provider read from a local replan. Show last successful re
 
 ## Suggested first Codex task
 
-> Open this repository and read README.md plus docs/CODEX_HANDOFF.md and docs/INTEGRATIONS.md. Run the existing tests and start the app. Preserve the current design and planning behavior. Inventory the implemented import, scheduling, storage, and export paths. Then propose the smallest backend change needed for authenticated Google Calendar reads and a selected calendar list. Keep provider secrets server-side and retain file import/export. Implement the read path first, with connection errors and stale-data states. Do not claim live sync works until an authorized account read and refresh have been verified. Leave outbound calendar writes for a separate reviewed change.
+> Open this repository and read README.md plus docs/CODEX_HANDOFF.md and docs/INTEGRATIONS.md. Run npm ci, npm test, npm run build:pages, and npm run validate:pages, then start the app with npm run dev. Preserve the current design, planning behavior, and standalone Pages mode. Inventory the implemented import, scheduling, storage, and export paths. For a future Google Calendar integration, propose the smallest separately hosted backend needed for verified user identity, authenticated calendar reads, and a selected calendar list. Keep provider secrets server-side and retain file import/export. Implement the read path first when that feature is authorized, with connection errors and stale-data states. Do not claim live sync works until an authorized account read and refresh have been verified. Leave outbound calendar writes for a separate authorized change and account for the Pages workflow's automatic publishing when changes reach main.
 
 ## What is still needed from the deployment environment
 
-The current deployment already uses a Sites Worker, platform identity, and runtime secrets. A live-provider or editable cloud-workspace phase still needs an appropriate database, provider application registration, approved callback URLs, test accounts/calendars, and any required provider verification. Preserve the supported Sites identity integration. These deployment inputs must not be hardcoded or invented in source.
+Pages needs the repository's Pages source set to GitHub Actions and a successful deployment of the configured workflow. It does not need ChatGPT identity, a database, owner records, or provider secrets. The earlier Sites Worker and its runtime secrets are separate and do not transfer to Pages.
+
+A live-provider or editable cloud-workspace phase still needs a backend with verified authentication, an appropriate database, provider application registration, approved callback URLs, test accounts/calendars, and any required provider verification. None of those credentials belong in the static Pages output. Preserve the supported Sites identity integration if deploying the optional Worker there; use verified replacement authentication before enabling private records elsewhere. Deployment inputs must not be hardcoded or invented in source.
 
 ## Dated workload and course completion
 

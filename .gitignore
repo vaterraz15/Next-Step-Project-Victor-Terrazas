@@ -6,6 +6,7 @@ node_modules/
 # Generated build output (rebuilt by npm run build)
 dist/server/
 dist/.openai/
+_site/
 
 # Private owner reference data — never commit
 .preview-reference*.json
@@ -13,10 +14,15 @@ dist/.openai/
 # Environment values, credentials, tokens
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 .dev.vars
 .wrangler/
+.sites-runtime/
+.openai/hosting.json
+*.log
+coverage/
 
 # Personal/student data: backups, exports, grade tables, routine profiles
 *.ics
