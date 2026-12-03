@@ -2,6 +2,18 @@
 
 These checks were completed for the initial NextStep website and the Canvas import, submission history, and recurring routine updates. Initial browser checks used synthetic course and calendar data. The Canvas update also used an authorized attachment in a local preview, with no access to provider accounts.
 
+## Semester calendar restoration, December 3, 2026
+
+- Diagnosed the difference between hosts: the scheduling modules were unchanged, but the initial Pages release loaded a generic sample instead of the semester reference. Added a public project calendar containing the requested calendar facts, without scores, private links, provider identifiers, or account information.
+- Compared all 74 records with the original reference. Preserved 68 completed records and 57 real submission timestamps, including 11 completed records with no invented submission time. Within October 1 through December 3, the timeline contains 47 actual submissions. Six records without completion evidence remain open.
+- Confirmed the exact course study cutoffs: GCU 102 stops at its November 29 final submission and OGL 345 at its November 24 final submission. No new general study for either course appears in the week of November 30.
+- Preserved the weekday work and family routine, Wednesday class and travel, weekend study windows, 60-minute planned sessions, and 15-minute breaks. UNI 220 keeps eight-hour targets for the weeks of November 16, 23, and 30.
+- Preserved the reported December 1 session from 6:30 p.m. through midnight and December 2 session from 5:30 p.m. through 10:30 p.m., totaling 630 minutes. The December 2 class and travel exclusions and replacement workday apply only to that date. No unreported break times were inserted into the two completed intervals.
+- All 189 automated tests passed, including eight new project-calendar regressions. They cover public data fields, evidence preservation, default and saved-sample migration, custom-workspace protection, revision idempotency, backup markers, the rolling history end, completed-course cutoffs, and final-week exceptions.
+- The Pages build and validator passed with 28 public assets and 46 relative references. Pages enables the project fixture while making no request to the private owner API. The separate Worker build and validator also passed.
+- Browser-reviewed the static Pages artifact in the managed preview: the explicit project-calendar action loaded the semester view, the date range was October 1 through December 3, the final two sessions appeared at their reported times, and the November 16 week included the correct Wednesday routine, weekend boundaries, and breaks. Reloading retained the project workspace and date range.
+- These restoration checks were completed before the correction's deployment. The GitHub Actions result for its published commit is the authority for deployment status.
+
 ## GitHub source import verification, December 3, 2026
 
 - Imported the maintained application into a clean checkout of the existing repository, preserving its prior README and handoff history. Private records, runtime values, preview references, and the existing Sites deployment identity were excluded.

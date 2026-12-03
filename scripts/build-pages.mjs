@@ -13,12 +13,17 @@ const VENDOR_FILES = [
   'pdf.mjs', 'pdf.worker.mjs', 'pdfjs-dist-LICENSE.txt',
 ];
 const REFERENCE_MARKER = "/* NEXTSTEP_REFERENCE_ENDPOINT */ '/api/reference-workspace'";
+const PROJECT_MARKER = '/* NEXTSTEP_PROJECT_CALENDAR */ false';
 
 export function pagesHostingModule(source) {
   if (source.split(REFERENCE_MARKER).length !== 2) {
     throw new Error('The hosting module must declare exactly one reference endpoint marker.');
   }
-  return source.replace(REFERENCE_MARKER, '/* NEXTSTEP_REFERENCE_ENDPOINT */ null');
+  if (source.split(PROJECT_MARKER).length !== 2) {
+    throw new Error('The hosting module must declare exactly one public project marker.');
+  }
+  return source.replace(REFERENCE_MARKER, '/* NEXTSTEP_REFERENCE_ENDPOINT */ null')
+    .replace(PROJECT_MARKER, '/* NEXTSTEP_PROJECT_CALENDAR */ true');
 }
 
 async function requireRegularFile(path) {
@@ -65,5 +70,5 @@ export async function buildPages({ sourceRoot = DEFAULT_SOURCE, outputRoot = DEF
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = await buildPages();
   console.log(`Built GitHub Pages site with ${result.assetCount} client assets in _site/.`);
-  console.log('Static hosting: owner-reference requests are disabled; no server or deployment metadata is included.');
+  console.log('Static hosting: the public project calendar is enabled, owner-reference requests are disabled, and no server or deployment metadata is included.');
 }

@@ -7,7 +7,8 @@ import { expandRoutines, weeklyCapacity, validatePlanningSetup, applyPlanningSet
 import { localDateKey, zonedDateTime, addDays, startOfWeek, minutesBetween } from './lib/dates.mjs';
 import { parseSyllabus, parseCalendar, parseCanvasCalendar, exportCalendar } from './lib/imports.mjs';
 import { readCourseFile } from './lib/file-readers.mjs';
-import { requestReferenceWorkspace } from './lib/hosting.mjs';
+import { requestReferenceWorkspace, PROJECT_CALENDAR_ENABLED } from './lib/hosting.mjs';
+import { initializeProjectCalendar } from './lib/project-workspace.mjs';
 import { parseCanvasGrades, validateGradeImport, findGradeMatch, applyGradeRecords } from './lib/grade-imports.mjs';
 import { loadState, persistState, createEmptyState, createDemoState, validateBackup, sanitizeTaskMetadata, uid, PALETTE } from './lib/state.mjs';
 
@@ -51,8 +52,8 @@ function render(){
  <aside class="sidebar" aria-label="Main navigation"><a href="#week" class="brand" aria-label="NextStep home"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">nextstep</span></a>
  <nav class="nav">${[['history','history','History'],['week','calendar-days','My week'],['coursework','book-open','Coursework'],['imports','folder-input','Imports'],['rules','sliders-horizontal','Preferences']].map(([id,i,text])=>`<a href="#${id}" class="nav-item ${ui.view===id?'active':''}" ${ui.view===id?'aria-current="page"':''} title="${text}">${icon(i)}<span>${text}</span>${id==='coursework'&&activeTasks().length?`<span class="nav-count">${activeTasks().length}</span>`:''}</a>`).join('')}</nav>
  ${state.courses.length?`<div class="sidebar-section"><p class="eyebrow">Your courses</p>${state.courses.slice(0,5).map(c=>`<div class="course-nav"><span class="course-dot" style="--course-color:${c.color}"></span><span>${h(c.name)}</span></div>`).join('')}</div>`:''}
- <div class="side-bottom"><div class="side-note">${icon('sprout')}<strong>Room for what matters.</strong><p>A little planning now. More breathing room later.</p></div><button class="nav-item" data-action="guide">${icon('circle-help')}<span>How it works</span></button><div class="device-label">${icon('laptop')}<span>Saved on this device</span></div></div></aside>
- <div class="workspace"><header class="topbar"><div class="breadcrumb"><span>Student workspace</span>${icon('chevron-right')}<strong>${label}</strong></div><div class="topbar-right"><span class="save-state">${icon(ui.storageError?'circle-alert':'cloud-check')} ${ui.storageError?'Backup recommended':'Saved on this device'}</span><button class="btn-icon" data-action="guide" aria-label="Help and getting started">${icon('circle-help')}</button><span class="avatar" title="Your personal workspace">NS</span></div></header>
+ <div class="side-bottom"><div class="side-note">${icon('sprout')}<strong>Room for what matters.</strong><p>A little planning now. More breathing room later.</p></div>${PROJECT_CALENDAR_ENABLED?`<button class="nav-item" data-action="${state.projectCalendarId?'start-workspace':'load-project-calendar'}">${icon(state.projectCalendarId?'plus':'calendar-days')}<span>${state.projectCalendarId?'Start my own planner':'Open project calendar'}</span></button>`:''}<button class="nav-item" data-action="guide">${icon('circle-help')}<span>How it works</span></button><div class="device-label">${icon('laptop')}<span>Saved on this device</span></div></div></aside>
+ <div class="workspace"><header class="topbar"><div class="breadcrumb"><span>${state.projectCalendarId?'Semester project':'Student workspace'}</span>${icon('chevron-right')}<strong>${label}</strong></div><div class="topbar-right"><span class="save-state">${icon(ui.storageError?'circle-alert':'cloud-check')} ${ui.storageError?'Backup recommended':'Saved on this device'}</span><button class="btn-icon" data-action="guide" aria-label="Help and getting started">${icon('circle-help')}</button><span class="avatar" title="Your personal workspace">NS</span></div></header>
  <main class="main" id="main" tabindex="-1">${ui.referenceError?`<div class="alert info">${icon('info')}<div>${h(ui.referenceError)} <button class="text-link" data-action="refresh-reference">Try again</button></div></div>`:''}${({history:renderHistory,week:renderWeek,coursework:renderCoursework,imports:renderImports,rules:renderRules}[ui.view])()}</main></div></div>`;
  refreshIcons();
 }
@@ -164,10 +165,15 @@ function openHistorySubmissions(day){const rows=historyReport().submissions.filt
 async function syncReference(){
  ui.referenceError=null;
  try{
-  const response=await requestReferenceWorkspace();
-  if(!response||response.status===204||response.status===404)return false;
-  if(!response.ok)throw new Error(response.status===401||response.status===403?'Sign in with the site owner’s ChatGPT account to load the saved project records.':'Your saved project records could not be loaded. Your existing workspace is still available.');
-  const reference=await response.json(),result=applyReferenceWorkspace(state,reference,{idFactory:uid,nowISO:new Date().toISOString()});
+  let result;
+  if(PROJECT_CALENDAR_ENABLED){
+   result=initializeProjectCalendar(state,{idFactory:uid,nowISO:new Date().toISOString()});
+  }else{
+   const response=await requestReferenceWorkspace();
+   if(!response||response.status===204||response.status===404)return false;
+   if(!response.ok)throw new Error(response.status===401||response.status===403?'Sign in with the site owner’s ChatGPT account to load the saved project records.':'Your saved project records could not be loaded. Your existing workspace is still available.');
+   const reference=await response.json();result=applyReferenceWorkspace(state,reference,{idFactory:uid,nowISO:new Date().toISOString()});
+  }
   if(result.changed){state=result.state;ui.historyCache=null;ui.historyStart=state.historyStart||null;ui.historyEnd=null;ui.historyWeek=null;save();location.hash='history';}
   return result.changed;
  }catch(error){ui.referenceError=error.name==='TimeoutError'?'The saved project records are taking longer to load. Your existing workspace is still available.':error.message;return false;}
@@ -684,7 +690,7 @@ async function perform(action,el){
  }
  case 'export-backup':download('nextstep-workspace.json',JSON.stringify(state,null,2),'application/json');toast('Workspace backup downloaded.');break;
  case 'restore-backup':document.getElementById('backup-file')?.click();break;
- case 'confirm-restore':if(ui.restoreDraft){state=ui.restoreDraft;ui.restoreDraft=null;closeModal();changed('Workspace restored.',{plan:false});go('week');}break;
+ case 'confirm-restore':if(ui.restoreDraft){state=ui.restoreDraft;ui.restoreDraft=null;ui.historyStart=null;ui.historyEnd=null;ui.historyWeek=null;closeModal();changed('Workspace restored.',{plan:false});go(state.historyStart?'history':'week');}break;
  case 'sample-csv':download('nextstep-coursework-template.csv',`title,course,module,due,estimated_hours\nReading and notes,College Success,Module 12,${addDays(state.prefs.planStart,3)},1\nDiscussion questions,College Success,Module 12,${addDays(state.prefs.planStart,4)},0.5\nProject resource,College Success,Final Project,${addDays(state.prefs.planStart,6)},3\n`,'text/csv;charset=utf-8');break;
  case 'add-window':ui.rulesDraft=collectRules();ui.rulesDraft.availability[Number(el.dataset.day)].push({start:'12:00',end:'13:00'});render();break;
  case 'remove-window':ui.rulesDraft=collectRules();ui.rulesDraft.availability[Number(el.dataset.day)].splice(Number(el.dataset.index),1);render();break;
@@ -698,10 +704,12 @@ async function perform(action,el){
    for(let d=0;d<7;d++){for(const w of p.availability[d])if(w.end<=w.start)throw new Error(`${DAY_NAMES[d]} has an end time before its start. Use separate days for overnight windows.`);const windows=[...p.availability[d]].sort((a,b)=>a.start.localeCompare(b.start));for(let i=1;i<windows.length;i++)if(windows[i].start<windows[i-1].end)throw new Error(`${DAY_NAMES[d]} has overlapping study windows.`);}
    const setup=validatePlanningSetup({type:'nextstep-planning-setup',version:1,timezone:p.timezone,routines:ui.routinesDraft||[],availability:p.availability,dailyMaxByDay:p.dailyMaxByDay,weeklyTargets:state.courses.map(c=>({course:c.name,minutes:ui.courseGoalsDraft?.[c.id]??0}))});const applied=applyPlanningSetup({...state,prefs:p},setup);state=applied.state;ui.rulesDraft=structuredClone(state.prefs);ui.routinesDraft=structuredClone(state.routines||[]);changed(p.autoPlan?'Preferences saved. Your remaining plan has been updated.':'Preferences saved. Build your week to apply them.');break;
  }
- case 'start-workspace':confirmModal('Make this workspace yours.',`This clears the sample courses, study blocks, and calendar events. Your study preferences stay in place. You can then import your own coursework and commitments.`,'confirm-start','','Start my workspace');break;
- case 'confirm-start':{const p=structuredClone(state.prefs);p.autoPlan=false;state=createEmptyState(p);closeModal();changed('Your workspace is ready for your own courses.',{plan:false});go('imports');break;}
+ case 'start-workspace':confirmModal('Make this workspace yours.',`This starts an empty planner on this device. Download a backup first if you want to keep the current workspace. Your study preferences stay in place, and you can import your own coursework and commitments.`,'confirm-start','','Start my workspace');break;
+ case 'confirm-start':{const p=structuredClone(state.prefs);p.autoPlan=false;state=createEmptyState(p);ui.historyStart=null;ui.historyEnd=null;ui.historyWeek=null;closeModal();changed('Your workspace is ready for your own courses.',{plan:false});go('imports');break;}
  case 'reset-demo':confirmModal('Load the sample week?',`This replaces the workspace on this device. Download a backup first if you want to keep your current assignments and calendar.`,'confirm-reset','','Load sample week');break;
- case 'confirm-reset':state=createDemoState();closeModal();changed('Sample week loaded.',{plan:false});go('week');break;
+ case 'confirm-reset':state=createDemoState();if(PROJECT_CALENDAR_ENABLED)state.projectCalendarOptOut=true;ui.historyStart=null;ui.historyEnd=null;ui.historyWeek=null;closeModal();changed('Sample week loaded.',{plan:false});go('week');break;
+ case 'load-project-calendar':if(PROJECT_CALENDAR_ENABLED)confirmModal('Open the semester project calendar?',`This replaces this browser’s workspace with the project calendar from October 1 through today. Download a backup first if you want to keep your current assignments and calendar.`,'confirm-project-calendar','','Open project calendar');break;
+ case 'confirm-project-calendar':if(PROJECT_CALENDAR_ENABLED){state=initializeProjectCalendar(state,{force:true,idFactory:uid}).state;ui.historyStart=null;ui.historyEnd=null;ui.historyWeek=null;closeModal();changed('Semester project calendar loaded.');go('history');}break;
  }
 }
 

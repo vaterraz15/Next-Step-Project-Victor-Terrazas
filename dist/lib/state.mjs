@@ -28,11 +28,12 @@ export function createEmptyState(prefs = defaultPrefs()) {
   return {schemaVersion:1,demo:false,courses:[],tasks:[],events:[],routines:[],blocks:[],studyRecords:[],sources:[],calendarHiddenIds:[],prefs:structuredClone(prefs),weekStart:startOfWeek(prefs.planStart),planInfo:{unscheduled:[],warnings:[]},savedAt:null};
 }
 
-export function createDemoState() {
+export function createDemoState({planStart} = {}) {
   const prefs=defaultPrefs(); prefs.autoPlan=true;
   const today=localDateKey(Date.now(),prefs.timezone);
   prefs.planStart=startOfWeek(today);
   if(today>prefs.planStart)prefs.planStart=addDays(prefs.planStart,7);
+  if(planStart){addDays(planStart,0);prefs.planStart=planStart;}
   const state=createEmptyState(prefs);state.demo=true;
   const base=prefs.planStart;
   state.courses=[
@@ -169,6 +170,8 @@ export function validateBackup(input) {
   p.availability=windows;
   const state=createEmptyState(p);
   state.demo=!!input.demo;
+  if(input.projectCalendarId==='fall-2026-semester')state.projectCalendarId=input.projectCalendarId;
+  if(input.projectCalendarOptOut===true)state.projectCalendarOptOut=true;
   state.calendarHiddenIds=[...new Set(list(input.calendarHiddenIds??[],'hidden calendar IDs',20000)
     .filter(id=>typeof id==='string'&&id.trim()&&id.length<=2000&&!/[\u0000-\u001f\u007f]/.test(id)))];
   Object.assign(state,optionalDateRange(input,'historyStart','historyEnd','history'));

@@ -7,7 +7,7 @@ import { dirname, extname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildPages, DEFAULT_SOURCE, publicAssetPaths } from '../scripts/build-pages.mjs';
 import { DEFAULT_BASE_PATH, validatePages } from '../scripts/validate-pages.mjs';
-import { REFERENCE_ENDPOINT, requestReferenceWorkspace } from '../dist/lib/hosting.mjs';
+import { PROJECT_CALENDAR_ENABLED, REFERENCE_ENDPOINT, requestReferenceWorkspace } from '../dist/lib/hosting.mjs';
 
 async function fixture(t) {
   const root = await mkdtemp(resolve(tmpdir(), 'nextstep-pages-'));
@@ -26,6 +26,7 @@ test('Worker reference requests preserve their path, credentials, and response',
   let request;
   const response = await requestReferenceWorkspace({ signal, fetchImpl(path, options) { request = { path, options }; return expected; } });
   assert.equal(REFERENCE_ENDPOINT, '/api/reference-workspace');
+  assert.equal(PROJECT_CALENDAR_ENABLED, false);
   assert.equal(response, expected);
   assert.equal(request.path, REFERENCE_ENDPOINT);
   assert.equal(request.options.credentials, 'same-origin');

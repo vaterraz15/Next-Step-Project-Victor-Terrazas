@@ -4,7 +4,7 @@
 
 The application source is maintained in [Next-Step-Project-Victor-Terrazas](https://github.com/vaterraz15/Next-Step-Project-Victor-Terrazas). The primary site is live at [NextStep on GitHub Pages](https://vaterraz15.github.io/Next-Step-Project-Victor-Terrazas/). GitHub Pages is enabled for this repository and its first deployment completed successfully.
 
-The Pages version serves a standalone static client. New visitors receive sample data, and returning visitors use their saved browser workspace. It does not request ChatGPT sign-in, load the owner's private reference, or provide a backend. File imports and local edits remain in the visitor's browser. The earlier Sites Worker implementation remains available separately; it is not the Pages runtime.
+The Pages version serves a standalone static client. This source update includes an explicitly requested, redacted semester project calendar for fresh workspaces and unchanged generic samples. Existing custom workspaces and edited samples are preserved. Pages does not request ChatGPT sign-in, load the private owner-reference endpoint, or provide a backend. File imports and local edits remain in the visitor's browser. The earlier Sites Worker implementation remains available separately; it is not the Pages runtime. Do not treat the source update alone as confirmation that the calendar correction has been deployed.
 
 The publishing pipeline is configured in `.github/workflows/deploy-pages.yml`, with **Settings > Pages > Build and deployment > Source: GitHub Actions** already selected. Pushes to `main` and manual workflow runs publish Pages. The workflow installs dependencies, runs tests, builds and validates `_site/`, then uses the official Pages actions to deploy it. A successful deployment, not merely a pushed commit, establishes that an update was published. For a fork or a new repository, select the same Pages source after adding the workflow to `main`.
 
@@ -24,7 +24,7 @@ Keep the experience practical. Missing estimates or deadlines should be easy to 
 
 ## Current architecture
 
-The client uses modular JavaScript, HTML, and CSS and stores editable workspace state in the browser. The Pages build copies that client into a clean `_site/` with standalone hosting configuration and no reference endpoint. An optional separate Worker build can serve embedded client assets and an owner-only reference snapshot on a host with verified authentication. Local file import/export includes Canvas assignment-feed files and student-provided Grades snapshots. The source contains no private reference data, Google/Apple account tokens, or Canvas feed credentials. Live provider sync, shared cloud workspaces, and synchronization of subsequent local edits across devices are later work.
+The client uses modular JavaScript, HTML, and CSS and stores editable workspace state in the browser. The Pages build copies that client and the public redacted project fixture into a clean `_site/` with standalone hosting configuration and no private reference endpoint. An optional separate Worker build can serve embedded client assets and an owner-only reference snapshot on a host with verified authentication. Local file import/export includes Canvas assignment-feed files and student-provided Grades snapshots. The public fixture excludes grade scores, Canvas/provider URLs and source identifiers, account/contact information and credentials. The private owner reference, raw grade tables, Google/Apple tokens and Canvas feed credentials remain outside source. Live provider sync, shared cloud workspaces, and synchronization of subsequent local edits across devices are later work.
 
 | Location | Responsibility |
 | --- | --- |
@@ -41,7 +41,9 @@ The client uses modular JavaScript, HTML, and CSS and stores editable workspace 
 | `dist/lib/imports.mjs` | Coursework/calendar parsing and calendar export |
 | `dist/lib/grade-imports.mjs` | Grades snapshot parsing and evidence-preserving status merges |
 | `dist/lib/file-readers.mjs` | Browser file extraction |
-| `dist/lib/hosting.mjs` | Hosting-mode configuration, including disabled owner-reference loading in Pages builds |
+| `dist/lib/project-calendar.mjs` | Public redacted semester fixture, actual dates, routines and reported study |
+| `dist/lib/project-workspace.mjs` | Project initialization, unchanged-sample detection and revision-safe local state |
+| `dist/lib/hosting.mjs` | Hosting-mode configuration: public project enabled and private owner reference disabled in Pages builds |
 | `dist/vendor/` | Browser dependencies and their required assets |
 | `scripts/build-pages.mjs` | Recreate `_site/` with standalone client files for Pages |
 | `scripts/validate-pages.mjs` | Validate the generated Pages artifact |
@@ -55,6 +57,18 @@ The client uses modular JavaScript, HTML, and CSS and stores editable workspace 
 | `.openai/hosting.json` (optional local file) | Sites deployment identity, excluded from this public repository; not required for the portable Worker build |
 
 The checked-in implementation and actual test output are the authority for exactly which files and behaviors are available. Do not treat the roadmap below as completed work.
+
+### Public semester project calendar
+
+`project-calendar.mjs` contains the semester calendar explicitly requested for public presentation. It includes actual dates and approved planning information in a redacted fixture, separate from the private owner reference. Keep all grade scores, Canvas/provider URLs and identifiers, account/contact information, credentials and feed tokens out of it. Local generated identities are still needed for stable merging and must not reuse provider identities.
+
+The project history starts October 1, 2026 and runs through the current date in `America/Phoenix`. Preserve the actual submission and completion dates, recurring routines, breaks, confirmed GCU/OGL completion cutoffs and final UNI study sessions. Unknown or unfinished final rows stay open without invented submission dates. Timed reported sessions, date-only reports, manual plans and reconstructed study remain distinct evidence types.
+
+`project-workspace.mjs` initializes a fresh workspace or a demonstrably unchanged generic sample. A `demo` flag alone is not enough to permit replacement: changed tasks, courses, commitments, preferences, recorded study or manual calendar choices must preserve the visitor's workspace. An explicit **Open project calendar** action can switch to the project. **Start my own planner** provides a personal workspace, and choosing the generic sample again preserves the opt-out from automatic initialization.
+
+Project revisions follow the same idempotent rule as reference reconciliation: reloading the same revision preserves local edits and deletions. Keep project identity and opt-out state through persistence and backup validation. The initial project calendar requires no manual backup import. JSON export/restore is still available to transfer additional private records or edits between origins; those records must never be added to the public fixture.
+
+The Pages build changes `PROJECT_CALENDAR_ENABLED` to `true` and leaves the private reference endpoint disabled. The optional Worker keeps the project flag `false`. Keep the public initialization and the authenticated owner-reference paths separate. A public calendar correction does not authorize publication of raw grades, an unredacted profile or the complete runtime reference.
 
 ### Recurring commitments and weekly targets to preserve
 
@@ -78,11 +92,11 @@ The standalone `nextstep-planning-setup` version1 format contains timezone, rout
 
 A prepared grade-status JSON wrapper can also include an optional `planning` property using this format. The UI validates and reviews it, then offers a checkbox to apply it alongside the reviewed status records. Keep this choice explicit. Importing grades alone must not unexpectedly replace the student's schedule.
 
-Real combined grade/setup files and personal routine profiles belong to the student and remain outside the repository and portable source archive. Use synthetic fixtures. These imports are local state changes, not account connections or calendar synchronization.
+Private combined grade/setup files and personal routine profiles belong to the student and remain outside the repository and portable source archive. Use synthetic fixtures or the separately public redacted project calendar. These imports are local state changes, not account connections or calendar synchronization.
 
 ### Optional Worker reference and revision reconciliation
 
-This section applies to a separately deployed Worker. GitHub Pages disables reference loading in its generated hosting configuration, includes no reference payload, and has no `/api/reference-workspace` backend. Do not introduce a static JSON replacement containing private records or require ChatGPT sign-in for the Pages app.
+This section applies to a separately deployed Worker. GitHub Pages disables private reference loading in its generated hosting configuration and has no `/api/reference-workspace` backend. Its approved public project fixture is separate from the authenticated owner payload. Do not introduce a static replacement containing unredacted private records or require ChatGPT sign-in for the Pages app.
 
 `GET /api/reference-workspace` serves an optional version1 wrapper with `revision`, `historyStart`, `historyEnd`, and `data` containing a grade import plus optional planning. Production data comes only from hosted runtime secrets. `NEXTSTEP_REFERENCE_PARTS` counts numbered `NEXTSTEP_REFERENCE_B64_0` bindings containing gzip/base64 parts of at most 3,000 characters each. Decoded JSON is capped at 2MiB. `NEXTSTEP_OWNER_EMAIL` is also a runtime secret. Keep all values out of source, manifests, client bundles, logs, and portable archives.
 
@@ -138,21 +152,21 @@ Retain the distinction between evidence types:
 
 If retrospective timing is added or reported, include only records with actual submission timestamps. Compare against the correct deadline in the selected timezone, including deadlines that differ from the course's usual time. This can show submission lead time, but it cannot establish study duration or that a routine caused a grade. Do not turn imported scores into What-If projections.
 
-Keep real grade tables and prepared student status files outside the repository. Use synthetic or anonymized data for tests and examples. See [Canvas Grades snapshots](INTEGRATIONS.md#canvas-grades-snapshots) for the merge and evidence rules.
+Keep raw grade tables and private prepared student status files outside the repository. Tests and examples may use synthetic data or the public redacted project fixture, whose publication does not authorize including scores or provider identities. See [Canvas Grades snapshots](INTEGRATIONS.md#canvas-grades-snapshots) for the merge and evidence rules.
 
 ## Work from this GitHub repository
 
 The repository contains the JavaScript modules, Pages workflow, optional Worker source, build/validation scripts, styles, vendored assets, package metadata/lockfile, tests, and documentation. Keep third-party license notices alongside vendored packages. Source lives in `dist/` for the browser and `worker/` for the Worker; the `dist/` name does not mean those client files can be discarded and regenerated by a framework build.
 
-Do not commit local browser backups, imported syllabi, calendar exports, private grade tables, personal routine profiles, combined grade/setup files, `.preview-reference*.json`, environment values, credentials, tokens, dependency caches, or deployment archives. Generated `_site/`, `dist/server/`, and `dist/.openai/` are ignored and rebuilt. Sites deployment identity stays outside this public repository and is not needed for Pages. A new Sites deployment must have its own identity; any authorized update to the earlier Site preserves its separate owner-reference authorization.
+Do not commit local browser backups, private syllabi or calendar exports, raw grade tables, private routine profiles, unredacted combined grade/setup files, `.preview-reference*.json`, environment values, credentials, tokens, dependency caches, or deployment archives. The public redacted project fixture is the explicit public-data exception. Generated `_site/`, `dist/server/`, and `dist/.openai/` are ignored and rebuilt. Sites deployment identity stays outside this public repository and is not needed for Pages. A new Sites deployment must have its own identity; any authorized update to the earlier Site preserves its separate owner-reference authorization.
 
 Use Node.js 24 and install locked dependencies with `npm ci`. Run `npm run dev` or `npm run serve` for local development at `http://localhost:3000`. The server accepts `--host`, `--port`, and `--strictPort`, including `npm run dev -- --host 127.0.0.1 --port 4173 --strictPort`. Run `npm test`, `npm run build:pages`, and `npm run validate:pages`. Walk through import, planning, history, breaks, editing, export, and restore as appropriate to a change. Preserve the lockfile and tested dependency versions before adding frameworks or providers.
 
-The Pages build cleans and recreates `_site/`, including vendored browser assets and standalone configuration, while excluding the Worker, Sites metadata, and private runtime data. Keep URLs compatible with the project's `/Next-Step-Project-Victor-Terrazas/` base path. The Pages validator checks the output before `.github/workflows/deploy-pages.yml` uploads it. This repository already uses **Settings > Pages > Source: GitHub Actions**; retain that setting and inspect the deployment job for each update's result. No external credentials or owner secrets are required; the workflow uses GitHub's normal Pages deployment permissions.
+The Pages build cleans and recreates `_site/`, including vendored browser assets, the redacted project fixture and standalone configuration, while excluding the Worker, Sites metadata, and private runtime data. It enables `PROJECT_CALENDAR_ENABLED` and disables owner-reference requests. Keep URLs compatible with the project's `/Next-Step-Project-Victor-Terrazas/` base path. The Pages validator checks the output before `.github/workflows/deploy-pages.yml` uploads it. This repository already uses **Settings > Pages > Source: GitHub Actions**; retain that setting and inspect the deployment job for each update's result. No external credentials or owner secrets are required; the workflow uses GitHub's normal Pages deployment permissions.
 
 For an optional Worker artifact, run `npm run build` and `npm run validate:worker` after final client edits. The build embeds current client assets into `dist/server/index.js` without requiring a Sites project ID. If an authorized local `.openai/hosting.json` is present, it also emits `dist/.openai/hosting.json`; that configuration is not part of the public checkout. The Worker validator checks served client bytes and uses synthetic fixtures for reference authorization. Keep that deployment separate from Pages, and replace Sites-specific authentication before enabling private references on an unrestricted external Worker host.
 
-Export a JSON workspace backup before changing hosts because browser storage is tied to the origin. Restore the backup in the Pages app to transfer local data. A source deployment does not migrate browser edits, runtime secrets, private reference records, or provider credentials. Do not publish a personal backup to make that transfer easier.
+The included project calendar does not require manual migration. To transfer additional private records or browser edits from another host, export a JSON workspace backup and restore it in Pages. Browser storage is tied to the origin, so a source deployment does not migrate those edits, runtime secrets, private reference records, or provider credentials. Do not publish a personal backup to make that transfer easier.
 
 There is no separate source-ZIP script in this checkout. Source packaging must explicitly exclude private uploads, environment values, preview references, and runtime state. Do not rely on an older static-only archive or copy an authenticated reference into a portable bundle.
 
@@ -164,7 +178,7 @@ Keep the pure scheduling and parsing modules independent from the UI framework. 
 
 Preserve routine weekday/date bounds, midnight endings, per-day zero caps, timezone transitions, dynamic horizon expansion, and manual conflict checks. For weekly targets, test assignment-time credit, general block identity, fair distribution of remaining capacity, shortfalls, paused targets, retained history, and partial planning weeks. Test both applying and declining an included setup in a reviewed grade-status file.
 
-Preserve Worker owner authorization and bounded decoding. Test reference revision idempotency, completion correction without lost logged history, actual versus reconstructed history, course date limits, current-time boundaries, break provenance, and break-free conflicts. Use synthetic references and never actual owner records in tests.
+Preserve Worker owner authorization and bounded decoding. Test reference revision idempotency, completion correction without lost logged history, actual versus reconstructed history, course date limits, current-time boundaries, break provenance, and break-free conflicts. Use synthetic references for authentication tests. Test public project initialization against the public redacted fixture, including preserved edited samples, opt-out behavior and unchanged-revision edits; never add the private runtime reference or raw owner records to tests.
 
 Keep the existing visual design while making measured changes. A framework migration is optional and should not obscure whether the original workflows still work.
 
@@ -202,6 +216,7 @@ Separate a successful provider read from a local replan. Show last successful re
 - Raw available time and usable study time after breaks are different quantities. Targets must not force planning beyond availability or daily caps.
 - A combined status/setup file requires a visible choice before replacing the student's recurring schedule.
 - The configured owner reference follows its own authorized, revision-based startup path. It must stay protected on the server and idempotent in the client.
+- The public semester fixture is a separately public redacted dataset. Initialize it only for fresh/unchanged samples or an explicit switch, and preserve local edits and opt-outs.
 - Actual submissions, logged study, and reconstructed study are separate evidence types. Break display does not turn a planned rest gap into a logged activity.
 - Rebuilding a plan should preserve completed work and pinned choices.
 - An exported calendar file is not evidence of a live connection or a successful provider update.
@@ -216,7 +231,7 @@ Separate a successful provider read from a local replan. Show last successful re
 
 ## What is still needed from the deployment environment
 
-The Pages source is already set to GitHub Actions and the app is deployed. A new repository using the same source needs that Pages setting and a successful workflow deployment. Pages does not need ChatGPT identity, a database, owner records, or provider secrets. The earlier Sites Worker and its runtime secrets are separate and do not transfer to Pages.
+The Pages source is already set to GitHub Actions and the app is deployed. Confirm a successful workflow run before reporting this calendar correction as published. A new repository using the same source needs that Pages setting and a successful workflow deployment. Pages uses the public redacted fixture and does not need ChatGPT identity, a database, the private owner reference, or provider secrets. The earlier Sites Worker and its runtime secrets are separate and do not transfer to Pages.
 
 A live-provider or editable cloud-workspace phase still needs a backend with verified authentication, an appropriate database, provider application registration, approved callback URLs, test accounts/calendars, and any required provider verification. None of those credentials belong in the static Pages output. Preserve the supported Sites identity integration if deploying the optional Worker there; use verified replacement authentication before enabling private records elsewhere. Deployment inputs must not be hardcoded or invented in source.
 

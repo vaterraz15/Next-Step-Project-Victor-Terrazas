@@ -60,6 +60,7 @@ export async function validatePages({
   moduleUrl.searchParams.set('revision', createHash('sha256').update(hostingBytes).digest('hex'));
   const hosting = await import(moduleUrl.href);
   assert.equal(hosting.REFERENCE_ENDPOINT, null, 'GitHub Pages must not enable the private owner endpoint.');
+  assert.equal(hosting.PROJECT_CALENDAR_ENABLED, true, 'GitHub Pages must enable the approved public project calendar.');
   let called = false;
   const result = await hosting.requestReferenceWorkspace({ fetchImpl() { called = true; throw new Error('Unexpected reference request'); } });
   assert.equal(result, null);
@@ -70,5 +71,5 @@ export async function validatePages({
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = await validatePages();
   console.log(`Validated ${result.assetCount} Pages assets and ${result.referenceCount} relative asset references under ${result.basePath}.`);
-  console.log('Confirmed static reference loading makes no network request.');
+  console.log('Confirmed the public project calendar is enabled and private reference loading makes no network request.');
 }
